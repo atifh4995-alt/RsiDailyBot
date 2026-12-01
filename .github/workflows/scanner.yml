@@ -38,4 +38,3 @@ jobs:
           git add state.json rotation.json cache_daily.json universe.json
           git diff --cached --quiet || git commit -m "Update scanner state [skip ci]"
           git push
-```[cite: 8]
