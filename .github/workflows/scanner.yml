@@ -1,40 +1,33 @@
-name: RSI Daily Scanner
-
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "17 */3 * * *"      # har 3 ghante; :00 par na rakhein
   workflow_dispatch:
 
-permissions:
-  contents: write
+concurrency:
+  group: rsi-scanner
+  cancel-in-progress: false      # naya run queue mein intezar karega
 
 jobs:
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 355
     steps:
-      - name: Code lao
-        uses: actions/checkout@v4
-
-      - name: Python setup
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Requests install karo
-        run: pip install -r requirements.txt
-
-      - name: Scanner chalao
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: Loop chalao (5 min gap)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           BATCH_SIZE: "100"
           SEND_SUMMARY: "true"
-        run: python3 rsi_scanner_daily.py --once
-
-      - name: State wapas save karo
+        run: timeout 345m python3 rsi_scanner_daily.py --interval 300 || true
+      - name: State save
+        if: always()
         run: |
           git config user.name "rsi-scanner-daily"
           git config user.email "rsi-scanner-daily@users.noreply.github.com"
-          git add state.json rotation.json cache_daily.json universe.json
+          git add state.json rotation.json cache_daily.json
           git diff --cached --quiet || git commit -m "Update scanner state [skip ci]"
-          git push
+          git pull --rebase origin ${{ github.ref_name }} && git push
